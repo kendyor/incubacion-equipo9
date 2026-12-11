@@ -1,5 +1,6 @@
 # Frontend: nginx sin root que sirve el panel y reenvía /api/ a la API
 FROM nginxinc/nginx-unprivileged:1.31-alpine
+COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:1.1.0 /lambda-adapter /opt/extensions/lambda-adapter
 # Parches de seguridad de Alpine: sin esto, el escaneo de ECR marca vulnerabilidades críticas
 USER root
 RUN apk upgrade --no-cache
