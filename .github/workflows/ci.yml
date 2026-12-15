@@ -101,7 +101,9 @@ jobs:
           EQUIPO="${GITHUB_REPOSITORY#*/incubacion-}"
           ORIGEN="ghcr.io/${GITHUB_REPOSITORY,,}-${{ matrix.servicio }}:${{ github.run_number }}"
           DESTINO="${{ steps.ecr.outputs.registry }}/${EQUIPO}-${{ matrix.servicio }}:v${{ github.run_number }}-${GITHUB_SHA::7}"
-          docker buildx imagetools create --tag "$DESTINO" "$ORIGEN"
+          docker pull "$ORIGEN"
+          docker tag "$ORIGEN" "$DESTINO"
+          docker push "$DESTINO"
           echo "FUNCION=${EQUIPO}-${{ matrix.servicio }}" >> "$GITHUB_ENV"
           echo "DESTINO=$DESTINO" >> "$GITHUB_ENV"
       - name: Desplegar en Lambda
