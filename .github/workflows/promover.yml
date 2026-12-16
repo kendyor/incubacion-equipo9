@@ -1,0 +1,42 @@
+name: Promover a producción
+on:
+  workflow_dispatch:
+    inputs:
+      porcentaje:
+        description: "Porcentaje de usuarios que verán la versión nueva (100 = todos)"
+        default: "100"
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  promover:
+    runs-on: ubuntu-latest
+    environment: produccion          # aquí se pide la aprobación
+    env:
+      PORCENTAJE: ${{ inputs.porcentaje }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: Publicar la versión que hoy está en pruebas y moverla a producción
+        run: |
+          F="${GITHUB_REPOSITORY#*/incubacion-}-web"
+          NUEVA=$(aws lambda publish-version --function-name "$F" \
+                    --description "run ${{ github.run_number }} · ${GITHUB_SHA::7}" --query Version --output text)
+          ACTUAL=$(aws lambda get-alias --function-name "$F" --name produccion --query FunctionVersion --output text)
+          echo "producción hoy: v$ACTUAL · versión nueva: v$NUEVA · porcentaje: $PORCENTAJE"
+          if [ "$NUEVA" = "$ACTUAL" ]; then echo "No hay código nuevo en pruebas: producción ya tiene esta versión."; exit 0; fi
+          if [ "$PORCENTAJE" -ge 100 ]; then
+            aws lambda update-alias --function-name "$F" --name produccion --function-version "$NUEVA" \
+              --routing-config '{"AdditionalVersionWeights":{}}' --query '[Name,FunctionVersion]' --output text
+          else
+            PESO=$(awk "BEGIN{print $PORCENTAJE/100}")
+            aws lambda update-alias --function-name "$F" --name produccion --function-version "$ACTUAL" \
+              --routing-config "{\"AdditionalVersionWeights\":{\"$NUEVA\":$PESO}}" --query '[Name,FunctionVersion]' --output text
+          fi
+      - name: Prueba de humo en producción
+        run: |
+          F="${GITHUB_REPOSITORY#*/incubacion-}-web"
+          URL=$(aws lambda get-function-url-config --function-name "$F" --qualifier produccion --query FunctionUrl --output text)
+          curl -fsS --retry 6 --retry-delay 5 --retry-all-errors "${URL}version"; echo
