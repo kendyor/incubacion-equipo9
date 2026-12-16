@@ -22,8 +22,8 @@ jobs:
       - name: Publicar la versión que hoy está en pruebas y moverla a producción
         run: |
           F="${GITHUB_REPOSITORY#*/incubacion-}-web"
-          NUEVA=$(aws lambda publish-version --function-name "$F" \
-                    --description "run ${{ github.run_number }} · ${GITHUB_SHA::7}" --query Version --output text)
+          IMAGEN=$(aws lambda get-function --function-name "$F" --query Code.ImageUri --output text | cut -d: -f2)
+          NUEVA=$(aws lambda publish-version --function-name "$F" --description "$IMAGEN" --query Version --output text)
           ACTUAL=$(aws lambda get-alias --function-name "$F" --name produccion --query FunctionVersion --output text)
           echo "producción hoy: v$ACTUAL · versión nueva: v$NUEVA · porcentaje: $PORCENTAJE"
           if [ "$NUEVA" = "$ACTUAL" ]; then echo "No hay código nuevo en pruebas: producción ya tiene esta versión."; exit 0; fi
